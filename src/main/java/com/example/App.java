@@ -27,21 +27,21 @@ public class App {
         return a / b;
     }
 
-    public static void main(String[] args) throws IOException {
-        App calculator = new App();
-        String response = String.format(
+    public String buildResponse() {
+        return String.format(
             "Java CI/CD Calculator App is Live!%n" +
             "10 + 5 = %.1f%n" +
             "10 - 5 = %.1f%n" +
             "10 * 5 = %.1f%n" +
             "10 / 5 = %.1f%n",
-            calculator.add(10, 5),
-            calculator.subtract(10, 5),
-            calculator.multiply(10, 5),
-            calculator.divide(10, 5)
+            add(10, 5), subtract(10, 5), multiply(10, 5), divide(10, 5)
         );
+    }
 
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+    public static HttpServer startServer(int port) throws IOException {
+        App calculator = new App();
+        String response = calculator.buildResponse();
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/", exchange -> {
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
@@ -52,6 +52,10 @@ public class App {
         });
         server.setExecutor(null);
         server.start();
-        System.out.println("Server started on port 8080");
+        return server;
+    }
+
+    public static void main(String[] args) throws IOException {
+        startServer(8080);
     }
 }
