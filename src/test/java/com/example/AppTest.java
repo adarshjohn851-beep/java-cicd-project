@@ -1,6 +1,9 @@
 package com.example;
 
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -31,5 +34,17 @@ class AppTest {
     @Test
     void testDivideByZero() {
         assertThrows(IllegalArgumentException.class, () -> calculator.divide(10, 0));
+    }
+
+    @Test
+    void testHttpServer() throws Exception {
+        HttpServer server = App.startServer(0);
+        try {
+            int port = server.getAddress().getPort();
+            HttpURLConnection conn = (HttpURLConnection) new URL("http://localhost:" + port + "/").openConnection();
+            assertEquals(200, conn.getResponseCode());
+        } finally {
+            server.stop(0);
+        }
     }
 }
