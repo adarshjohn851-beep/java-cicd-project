@@ -1,0 +1,73 @@
+name: "03 - Publish and Deploy to EC2"
+
+on:
+  workflow_run:
+    workflows:
+      - "02 - SonarQube Analysis"
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: read
+  packages: write
+
+jobs:
+  publish-and-deploy:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout exact commit from Pipeline 2
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Java 17 and GitHub Packages auth
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+          cache: "maven"
+          server-id: github
+          server-username: ${{ github.actor }}
+          server-password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download JAR artifact from Pipeline 2
+        uses: actions/download-artifact@v4
+        with:
+          name: java-app-jar
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: downloaded-jar
+
+      - name: Publish Maven package to GitHub Packages
+        run: mvn -B deploy -DskipTests
+
+      - name: Deploy JAR to AWS EC2 and restart service
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$EC2_SSH_KEY" > ~/.ssh/ec2_key.pem
+          chmod 600 ~/.ssh/ec2_key.pem
+
+          scp -i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no downloaded-jar/*.jar "$EC2_USERNAME@$EC2_HOST:/tmp/app.jar"
+
+          ssh -i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no "$EC2_USERNAME@$EC2_HOST" << 'EOF'
+            sudo systemctl stop java-app || true
+            if [ -f /opt/java-app/app.jar ]; then
+              sudo cp /opt/java-app/app.jar /opt/java-app/app.jar.bak
+            fi
+            sudo cp /tmp/app.jar /opt/java-app/app.jar
+            sudo systemctl start java-app
+            sleep 3
+            sudo systemctl is-active --quiet java-app
+            sudo systemctl status java-app --no-pager
+            curl -f http://localhost:8080
+          EOF
