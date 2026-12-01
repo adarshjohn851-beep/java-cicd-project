@@ -13,6 +13,8 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <junit.version>5.10.2</junit.version>
+        <sonar.projectKey>adarshjohn851-beep_java-cicd-project</sonar.projectKey>
+<sonar.organization>adarshjohn851-beep</sonar.organization>
     </properties>
 
     <dependencies>
